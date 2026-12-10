@@ -37,12 +37,13 @@
     position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 12px);
     display: flex; gap: 10px; transition: opacity .45s ease, transform .45s ease; z-index: 5;
   }
+  #chords.lessons .extra-chord { display: none; }
   #chords.hidden { opacity: 0; transform: translateY(-20px); pointer-events: none; }
   .chord {
     flex: 1; height: 64px; border-radius: 16px; border: 1px solid rgba(255,255,255,.14);
     background: linear-gradient(180deg, rgba(64,50,40,.78), rgba(24,17,13,.84));
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-    color: #f4e9dc; font: 600 23px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .3px;
+    color: #f4e9dc; font: 600 20px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .2px;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.45);
     touch-action: manipulation; cursor: pointer; transition: background .15s, box-shadow .15s, transform .1s, color .15s;
   }
@@ -157,11 +158,11 @@
 <div id="app">
   <svg id="stage" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
 
-  <div id="chords" class="hidden">
-    <button class="chord" data-chord="C">C</button>
-    <button class="chord" data-chord="Am">Am</button>
-    <button class="chord" data-chord="F">F</button>
-    <button class="chord" data-chord="G">G</button>
+  <div id="chords" class="hidden lessons">
+    <button class="chord" data-chord="Gm7">Gm7</button>
+    <button class="chord" data-chord="Am7">Am7</button>
+    <button class="chord" data-chord="Bbmaj7">B♭maj7</button>
+    <button class="chord extra-chord" data-chord="C9">C9</button>
   </div>
 
   <div id="card" class="gone">
@@ -240,7 +241,11 @@ const stringX = (s, y) => NUT_X[s] + (SAD_X[s] - NUT_X[s]) * (y - NUT_Y) / (SADD
 const POSTS = [[181, 118], [178, 78], [222, 78], [219, 118]];
 const OPEN_MIDI = [67, 60, 64, 69];               // G4 C4 E4 A4 (re-entrant)
 const NAMES = ['G', 'C', 'E', 'A'];
-const CHORDS = { C: [0, 0, 0, 3], Am: [2, 0, 0, 0], F: [2, 0, 1, 0], G: [0, 2, 3, 2] };
+// chords from the intro of “Valsa” (Léo Middea), voiced for ukulele (frets on G C E A)
+const CHORDS = { Gm7: [0, 2, 1, 1], Am7: [0, 0, 0, 0], Bbmaj7: [3, 2, 1, 0], C9: [3, 2, 0, 3] };
+const CHORD_LABEL = { Gm7: 'Gm7', Am7: 'Am7', Bbmaj7: 'B♭maj7', C9: 'C9' };
+const cl = c => CHORD_LABEL[c] || c;
+const INTRO = ['Gm7', 'Gm7', 'Gm7', 'Gm7', 'Am7', 'Bbmaj7', 'Bbmaj7', 'Am7', 'Bbmaj7', 'Am7', 'Bbmaj7'];
 const STRING_W = [0.78, 1.0, 0.9, 0.74];
 const FB_END = fretY(18) + 3.5;
 const fbHalf = y => 18 + (y - 148) * (4 / 218);
@@ -796,8 +801,6 @@ function shakeCur() { const c = cardEl.extra.querySelector('.cur'); if (c) { c.c
 /* =====================================================================
    the lessons
    ===================================================================== */
-const STRING_SEQ = (seq, { guided, memory }) => ({ pos: 0, miss: 0, seq });
-
 const steps = [
   { // 1 — first contact
     title: 'Olá 👋',
@@ -827,66 +830,63 @@ const steps = [
   },
   { // 4 — first chord
     title: 'O teu primeiro acorde',
-    text: 'Toca no <b>C</b>, lá em cima. Ele prende as cordas por ti, como dedos no braço. Depois faz dois rasgados.',
-    enter(st) { st.n = 0; pips(0, 2); showChords(true); nextChord('C'); },
+    text: 'Toca no <b>Gm7</b>, lá em cima. Ele prende as cordas por ti, como dedos no braço. Depois faz três rasgados.',
+    enter(st) { st.n = 0; pips(0, 3); showChords(true); nextChord('Gm7'); },
     onStrum(st, e) {
-      if (e.chord === 'C') { st.n++; pips(st.n, 2); feedback(''); if (st.n >= 2) { nextChord(null); done('Isto é Dó maior — alegre e luminoso. ☀️'); } }
-      else feedback(e.chord ? `Esse é o ${e.chord}. Toca primeiro no <b>C</b>.` : 'Toca primeiro no <b>C</b>, lá em cima.');
+      if (e.chord === 'Gm7') { st.n++; pips(st.n, 3); feedback(''); if (st.n >= 3) { nextChord(null); done('Isto é Sol menor com sétima — suave e um pouco melancólico. 🌙'); } }
+      else feedback(e.chord ? `Esse é o ${cl(e.chord)}. Toca primeiro no <b>Gm7</b>.` : 'Toca primeiro no <b>Gm7</b>, lá em cima.');
     },
   },
-  { // 5 — progression
-    title: 'Quatro acordes, mil canções',
-    text: 'Faz um rasgado em cada acorde, por esta ordem: <b>C → Am → F → G</b>. Escolhe o acorde e depois toca.',
-    enter(st) { setChord(null); st.seq = ['C', 'Am', 'F', 'G']; st.pos = 0; notesRow(st.seq, 0); nextChord('C'); },
-    onChord(st, name) { if (name && name !== st.seq[st.pos]) feedback(`O próximo é o <b>${st.seq[st.pos]}</b>.`); else feedback(''); },
+  { // 5 — the other two chords
+    title: 'Mais dois acordes',
+    text: 'Agora o <b>Am7</b> e depois o <b>B♭maj7</b>. Escolhe o acorde e faz um rasgado em cada.',
+    enter(st) { setChord(null); st.seq = ['Am7', 'Bbmaj7']; st.pos = 0; notesRow(st.seq.map(cl), 0); nextChord('Am7'); },
+    onChord(st, name) { if (name && name !== st.seq[st.pos]) feedback(`O próximo é o <b>${cl(st.seq[st.pos])}</b>.`); else feedback(''); },
     onStrum(st, e) {
       if (e.chord === st.seq[st.pos]) {
-        st.pos++; notesRow(st.seq, st.pos);
-        if (st.pos >= st.seq.length) { nextChord(null); done('C · Am · F · G — os acordes por trás de “Stand by Me” e de inúmeras canções de amor. 💞', 3400); }
+        st.pos++; notesRow(st.seq.map(cl), st.pos);
+        if (st.pos >= st.seq.length) { nextChord(null); done('Boa! Curiosidade: o Am7 são só as cordas soltas — não precisa de dedos nenhuns. 🙌', 3200); }
         else nextChord(st.seq[st.pos]);
       } else shakeCur();
     },
   },
-  { // 6 — melody, guided
-    title: 'Uma pequena melodia',
-    text: 'Agora sem acordes — só notas soltas. Toca sempre na corda que está a brilhar.',
-    enter(st) { setChord(null); showChords(false); nextChord(null); setLabels(true); st.seq = TUNE; st.pos = 0; notesRow(TUNE_L, 0); setGlow(TUNE[0]); },
-    onPluck(st, e) {
-      if (!e.first) return;
-      if (e.s === st.seq[st.pos]) {
-        st.pos++; notesRow(TUNE_L, st.pos); feedback('');
-        if (st.pos >= st.seq.length) { setGlow(null); done('Reconheces? ⭐ “Brilha, brilha, estrelinha”', 2900); }
-        else setGlow(st.seq[st.pos]);
-      } else { shakeCur(); feedback(`Essa foi a corda <b>${NAMES[e.s]}</b> — segue o brilho.`); }
+  { // 6 — the intro, guided
+    title: 'Vamos juntar tudo',
+    text: 'Faz um rasgado em cada acorde, por ordem. Segue o botão que brilha — quando o acorde se repete, é só tocar outra vez.',
+    enter(st) { setChord(null); st.seq = INTRO; st.pos = 0; notesRow(INTRO.map(cl), 0); nextChord(INTRO[0]); },
+    onChord(st, name) { if (name && name !== st.seq[st.pos]) feedback(`O próximo é o <b>${cl(st.seq[st.pos])}</b>.`); else feedback(''); },
+    onStrum(st, e) {
+      if (e.chord === st.seq[st.pos]) {
+        st.pos++; notesRow(INTRO.map(cl), st.pos); feedback('');
+        if (st.pos >= st.seq.length) { nextChord(null); done('Reconheces? 🎶', 2800); }
+        else nextChord(st.seq[st.pos]);
+      } else { shakeCur(); feedback(e.chord ? `Esse foi o ${cl(e.chord)} — procura o botão que brilha.` : 'Escolhe primeiro o acorde que brilha.'); }
     },
   },
-  { // 7 — melody from memory (the "test")
-    title: 'Agora, de cor 💫',
-    text: 'Os nomes desapareceram. Toca-a outra vez sozinha — lembra-te, da esquerda para a direita: <b>G · C · E · A</b>.',
-    enter(st) { setLabels(false); setGlow(null); st.seq = TUNE; st.pos = 0; st.miss = 0; notesRow(TUNE_L, 0); },
-    onPluck(st, e) {
-      if (!e.first) return;
-      if (e.s === st.seq[st.pos]) {
-        st.pos++; st.miss = 0; setGlow(null); notesRow(TUNE_L, st.pos); feedback('');
-        if (st.pos >= st.seq.length) done('Perfeito — tocaste-a de cor! 🎉', 2200);
+  { // 7 — the intro, no help (the "test")
+    title: 'Agora, sem ajudas 💫',
+    text: 'Os botões já não brilham. Lê os acordes e toca a introdução sozinha, como numa folha de acordes a sério.',
+    enter(st) { setChord(null); nextChord(null); st.seq = INTRO; st.pos = 0; st.miss = 0; notesRow(INTRO.map(cl), 0); },
+    onStrum(st, e) {
+      if (e.chord === st.seq[st.pos]) {
+        st.pos++; st.miss = 0; nextChord(null); notesRow(INTRO.map(cl), st.pos); feedback('');
+        if (st.pos >= st.seq.length) done('Perfeito — tocaste a introdução inteira! 🎉', 2200);
       } else {
         st.miss++; shakeCur();
-        if (st.miss >= 2) { setGlow(st.seq[st.pos]); feedback('Aqui vai uma ajudinha ✨'); }
-        else feedback(`Quase — essa foi a corda <b>${NAMES[e.s]}</b>. Procuras o <b>${TUNE_L[st.pos]}</b>.`);
+        if (st.miss >= 2) { nextChord(st.seq[st.pos]); feedback('Aqui vai uma ajudinha ✨'); }
+        else feedback(`Quase — esse foi o ${e.chord ? cl(e.chord) : 'som das cordas soltas sem acorde'}. Procuras o <b>${cl(st.seq[st.pos])}</b>.`);
       }
     },
   },
   { // 8 — ready
     title: 'Conseguiste 🥹',
-    text: 'Dedilhaste, fizeste rasgados, tocaste quatro acordes e a tua primeira melodia — de cor. Acho que mereces a tua surpresa.',
+    text: 'Dedilhaste, fizeste rasgados, aprendeste três acordes e tocaste uma introdução inteira sem ajudas. Acho que mereces a tua surpresa.',
     enter(st) {
       cardEl.act.innerHTML = '<button class="btn" id="revealBtn">Mostra-me ✨</button>';
       $('#revealBtn').addEventListener('click', () => { lesson = null; reveal(); }, { once: true });
     },
   },
 ];
-const TUNE = [1, 1, 0, 0, 3, 3, 0];               // C C G G A A G
-const TUNE_L = TUNE.map(s => NAMES[s]);
 
 let stepIdx = -1, stepState = {};
 function renderDots() { cardEl.dots.innerHTML = steps.map((_, i) => `<i class="${i < stepIdx ? 'on' : ''}${i === stepIdx ? ' cur' : ''}"></i>`).join(''); }
@@ -932,22 +932,24 @@ function hearts(n = 36) {
   }
 }
 function arpeggio() {
-  // gentle C – Am – F – G arpeggios while the camera pulls back, ending on a C strum
-  const pat = [1, 0, 2, 3, 2, 0];
-  const seq = ['C', 'Am', 'F', 'G'];
-  let t = 0;
-  seq.forEach(ch => {
-    pat.forEach(s => { const f = CHORDS[ch][s]; setTimeout(() => pluck(s, 0.5, { fret: f, silentEvent: true }), t); t += 190; });
+  // the intro of “Valsa” in 3/4 while the camera pulls back: a low note, then two light strums per bar
+  const bars = ['Gm7', 'Am7', 'Bbmaj7', 'Bbmaj7', 'Am7', 'Bbmaj7', 'Am7'];
+  const beat = 330; let t = 0;
+  const strum = (ch, v, at) => setTimeout(() => [0, 1, 2, 3].forEach((s, i) => pluck(s, v, { fret: CHORDS[ch][s], delay: i * 0.025, silentEvent: true })), at);
+  bars.forEach(ch => {
+    setTimeout(() => pluck(1, 0.6, { fret: CHORDS[ch][1], silentEvent: true }), t);
+    strum(ch, 0.42, t + beat); strum(ch, 0.42, t + 2 * beat);
+    t += 3 * beat;
   });
-  setTimeout(() => [0, 1, 2, 3].forEach((s, i) => pluck(s, 0.8, { fret: CHORDS.C[s], delay: i * 0.03, silentEvent: true })), t + 60);
-  return t + 60;
+  strum('Bbmaj7', 0.8, t);
+  return t;
 }
 async function reveal() {
   card.classList.add('gone'); showChords(false); setLabels(false); setGlow(null); setChord(null);
   await sleep(600);
-  const t = arpeggio();
+  arpeggio();
   app.classList.add('lit');
-  await animateCam('reveal', Math.max(4200, t));
+  await animateCam('reveal', 5200);
   hearts();
   const r = $('#reveal');
   r.querySelector('h1').innerHTML = CONFIG.revealTitle;
@@ -956,7 +958,7 @@ async function reveal() {
 }
 $('#playOn').addEventListener('click', async () => {
   $('#reveal').classList.remove('show');
-  showChords(true);
+  $('#chords').classList.remove('lessons'); showChords(true);
   await animateCam('free', 1400);
   $('#fab').classList.remove('hidden');
 });
