@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0806">
 <title>Cordas</title>
-<meta name="claude:search" content="An interactive music lesson on a realistic close-up of wooden strings and a sound hole. Tap to pluck and swipe to strum, learn the string names, a few chords and a short melody, then reach the final level. Warm, dark styling like a mobile music app.">
+<meta name="claude:search" content="Uma lição de música interativa num grande plano realista de cordas e da boca de um instrumento de madeira. Toca para dedilhar e desliza para fazer rasgados, aprende os nomes das cordas, alguns acordes e uma introdução, até ao nível final. Estilo escuro e quente, como uma app de música para telemóvel.">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -182,7 +182,7 @@
 
   <div id="fab" class="hidden">
     <button id="fabMsg" aria-label="Mensagem">💌</button>
-    <button id="fabZoom" aria-label="Zoom">🔍</button>
+    <button id="fabZoom" aria-label="Aproximar">🔍</button>
   </div>
 
   <div id="hearts"></div>
@@ -931,23 +931,40 @@ function hearts(n = 36) {
     setTimeout(() => h.remove(), 13000);
   }
 }
-function arpeggio() {
-  // the intro of “Valsa” in 3/4 while the camera pulls back: a low note, then two light strums per bar
-  const bars = ['Gm7', 'Am7', 'Bbmaj7', 'Bbmaj7', 'Am7', 'Bbmaj7', 'Am7'];
-  const beat = 330; let t = 0;
-  const strum = (ch, v, at) => setTimeout(() => [0, 1, 2, 3].forEach((s, i) => pluck(s, v, { fret: CHORDS[ch][s], delay: i * 0.025, silentEvent: true })), at);
-  bars.forEach(ch => {
-    setTimeout(() => pluck(1, 0.6, { fret: CHORDS[ch][1], silentEvent: true }), t);
-    strum(ch, 0.42, t + beat); strum(ch, 0.42, t + 2 * beat);
-    t += 3 * beat;
-  });
-  strum('Bbmaj7', 0.8, t);
-  return t;
+/* “Valsa” (Léo Middea) as a waltz accompaniment, following the chord sheet's order.
+   The sheet gives chords only, so the rhythm is a plain 3/4 "oom-pah-pah":
+   the chord's root on beat 1, two light strums on beats 2 and 3. */
+const SONG_BPM = 132;
+const ROOT = { Gm7: 0, Am7: 3, Bbmaj7: 0, C9: 3 };            // string that holds each chord's root
+const SONG = (() => {
+  const B = 'Bbmaj7', one = a => a, two = a => a.flatMap(c => [c, c]);
+  const intro = one(INTRO);
+  const verse = two(['Gm7', 'Am7', B, 'Am7', B, 'Am7', B, 'Gm7', 'Am7', B, 'Am7', B, 'Am7', B, 'Gm7', 'Am7', B, 'Am7', B, 'Am7', 'Gm7', 'Am7']);
+  const chorus = two([B, 'Gm7', 'C9', B, 'Gm7', 'Gm7', 'C9', 'Gm7']);
+  const inter = one(['Gm7', 'Gm7', 'Gm7', 'Am7', B, B, B, 'Am7']);
+  const verse2 = two([B, 'Am7', B, 'Am7', B, 'Am7', B, 'Am7']);
+  const outro = one(['C9', 'Gm7', 'C9', 'Gm7', 'C9', 'Gm7', 'C9', 'Gm7', 'Am7', B]);
+  return [...intro, ...verse, ...chorus, ...inter, ...verse2, ...chorus, ...outro];
+})();
+let songTimer = null, songOn = false;
+function playSong() {
+  stopSong(); songOn = true;
+  const beat = 60000 / SONG_BPM; let bar = 0, b = 0;
+  const tick = () => {
+    if (!songOn) return;
+    const ch = SONG[bar % SONG.length];
+    if (b === 0) { if (chord !== ch) setChord(ch); pluck(ROOT[ch], 0.62, { fret: CHORDS[ch][ROOT[ch]], silentEvent: true }); }
+    else [0, 1, 2, 3].forEach((s, i) => pluck(s, 0.36, { fret: CHORDS[ch][s], delay: i * 0.022, silentEvent: true }));
+    if (++b === 3) { b = 0; bar++; }
+    songTimer = setTimeout(tick, beat);
+  };
+  tick();
 }
+function stopSong() { songOn = false; clearTimeout(songTimer); }
 async function reveal() {
   card.classList.add('gone'); showChords(false); setLabels(false); setGlow(null); setChord(null);
   await sleep(600);
-  arpeggio();
+  playSong();   // keeps playing until she taps “Tocar”
   app.classList.add('lit');
   await animateCam('reveal', 5200);
   hearts();
@@ -957,6 +974,7 @@ async function reveal() {
   r.classList.add('show');
 }
 $('#playOn').addEventListener('click', async () => {
+  stopSong(); setChord(null);
   $('#reveal').classList.remove('show');
   $('#chords').classList.remove('lessons'); showChords(true);
   await animateCam('free', 1400);
@@ -965,7 +983,7 @@ $('#playOn').addEventListener('click', async () => {
 $('#fabMsg').addEventListener('click', async () => {
   showChords(false); $('#fab').classList.add('hidden');
   await animateCam('reveal', 1200);
-  $('#reveal').classList.add('show'); hearts(14);
+  $('#reveal').classList.add('show'); hearts(14); playSong();
 });
 $('#fabZoom').addEventListener('click', () => animateCam(camMode === 'close' ? 'free' : 'close', 1300));
 
