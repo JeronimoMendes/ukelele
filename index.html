@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0806">
+<title>For you 💛</title>
+<meta name="claude:search" content="An interactive music lesson on a realistic close-up of wooden strings and a sound hole. Tap to pluck and swipe to strum, learn the string names, a few chords and a short melody, then unlock a surprise. Warm, dark styling like a mobile music app.">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    color: #fff; -webkit-font-smoothing: antialiased;
+  }
+  body { position: fixed; inset: 0; }
+  .script { font-family: "Snell Roundhand", "Savoye LET", "Apple Chancery", "Segoe Script", cursive; font-weight: 600; }
+
+  #app {
+    position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: min(100vw, 62vh); width: min(100vw, 62dvh); overflow: hidden;
+    background: radial-gradient(130% 90% at 50% 62%, #2a1e16 0%, #140e0a 55%, #050302 100%);
+  }
+  #app::before { /* warm spotlight that fades in at the reveal */
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 3s ease;
+    background: radial-gradient(70% 55% at 50% 60%, rgba(255,190,120,.22), rgba(255,170,90,0) 70%);
+  }
+  #app.lit::before { opacity: 1; }
+  #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* ---------- chord bar ---------- */
+  #chords {
+    position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 12px);
+    display: flex; gap: 10px; transition: opacity .45s ease, transform .45s ease; z-index: 5;
+  }
+  #chords.hidden { opacity: 0; transform: translateY(-20px); pointer-events: none; }
+  .chord {
+    flex: 1; height: 64px; border-radius: 16px; border: 1px solid rgba(255,255,255,.14);
+    background: linear-gradient(180deg, rgba(64,50,40,.78), rgba(24,17,13,.84));
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    color: #f4e9dc; font: 600 23px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .3px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.45);
+    touch-action: manipulation; cursor: pointer; transition: background .15s, box-shadow .15s, transform .1s, color .15s;
+  }
+  .chord:active { transform: scale(.96); }
+  .chord.active {
+    background: linear-gradient(180deg, #ffd486, #eb962f); color: #2b1706; border-color: rgba(255,230,180,.9);
+    box-shadow: 0 0 24px rgba(255,170,60,.6), inset 0 1px 0 rgba(255,255,255,.65);
+  }
+  .chord.next:not(.active) { animation: pulse 1.3s ease-in-out infinite; }
+  @keyframes pulse {
+    0%,100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 0 rgba(255,190,90,.0); border-color: rgba(255,255,255,.14); }
+    50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 0 4px rgba(255,190,90,.55); border-color: rgba(255,210,140,.9); }
+  }
+
+  /* ---------- lesson card ---------- */
+  #card {
+    position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px);
+    padding: 16px 18px 16px; border-radius: 24px; z-index: 5;
+    background: rgba(20,13,9,.58); border: 1px solid rgba(255,255,255,.1);
+    -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
+    box-shadow: 0 12px 40px rgba(0,0,0,.5);
+    pointer-events: none; transition: opacity .35s ease, transform .35s ease;
+  }
+  #card.out { opacity: 0; transform: translateY(14px); }
+  #card.gone { opacity: 0; transform: translateY(40px); }
+  #card .dots { display: flex; gap: 5px; margin-bottom: 10px; }
+  #card .dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); transition: all .3s; }
+  #card .dots i.on { background: rgba(255,255,255,.55); }
+  #card .dots i.cur { width: 18px; background: #ffc15e; }
+  #card h2 { margin: 0 0 5px; font: 700 20px/1.2 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -.2px; }
+  #card p { margin: 0; font-size: 15.5px; line-height: 1.42; color: rgba(255,255,255,.84); }
+  #card .extra:empty, #card .feedback:empty, #card .actions:empty { display: none; }
+  #card .extra { margin-top: 12px; display: flex; gap: 7px; flex-wrap: wrap; }
+  .pip { width: 12px; height: 12px; border-radius: 6px; border: 1.5px solid rgba(255,255,255,.4); transition: all .25s; }
+  .pip.done { background: #ffc15e; border-color: #ffc15e; box-shadow: 0 0 10px rgba(255,190,90,.6); }
+  .note {
+    min-width: 34px; height: 36px; padding: 0 8px; border-radius: 10px; display: grid; place-items: center;
+    font: 600 17px/1 -apple-system, sans-serif; color: rgba(255,255,255,.55);
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); transition: all .2s;
+  }
+  .note.done { color: #2b1706; background: #ffc15e; border-color: #ffc15e; }
+  .note.cur { color: #fff; border-color: rgba(255,210,140,.95); box-shadow: 0 0 0 2px rgba(255,190,90,.35); transform: translateY(-2px); }
+  .note.shake { animation: shake .35s; }
+  @keyframes shake { 20%,60% { transform: translateX(-4px); } 40%,80% { transform: translateX(4px); } }
+  #card .feedback { margin-top: 10px; font-size: 14.5px; line-height: 1.35; color: rgba(255,255,255,.6); min-height: 1em; }
+  #card .feedback.good { color: #ffd08a; font-weight: 600; }
+  #card .actions { margin-top: 14px; }
+  .btn {
+    pointer-events: auto; touch-action: manipulation; cursor: pointer; border: 0; border-radius: 14px;
+    padding: 14px 22px; width: 100%; font: 600 17px/1 -apple-system, BlinkMacSystemFont, sans-serif; color: #2b1706;
+    background: linear-gradient(180deg, #ffd88f, #f0a03c); box-shadow: 0 6px 20px rgba(240,160,60,.35), inset 0 1px 0 rgba(255,255,255,.6);
+  }
+  .btn:active { transform: scale(.98); }
+  .btn.ghost { background: rgba(255,255,255,.1); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+
+  /* ---------- splash ---------- */
+  #splash {
+    position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 32px; text-align: center; transition: opacity .9s ease;
+    background: radial-gradient(90% 60% at 50% 45%, #2b1d14 0%, #0d0907 70%, #050302 100%);
+  }
+  #splash.out { opacity: 0; pointer-events: none; }
+  #splash h1 { margin: 0 0 18px; font-size: 52px; line-height: 1.1; color: #ffe2b8; text-shadow: 0 0 30px rgba(255,180,90,.35); }
+  #splash p { margin: 0 0 34px; font-size: 16px; line-height: 1.55; color: rgba(255,255,255,.75); max-width: 300px; }
+  #splash .btn { width: auto; min-width: 180px; }
+  #splash .btn[disabled] { opacity: .5; }
+  #splash .hint { margin-top: 22px; font-size: 12.5px; color: rgba(255,255,255,.4); }
+  .glow-heart { font-size: 34px; margin-bottom: 14px; animation: beat 1.6s ease-in-out infinite; }
+  @keyframes beat { 0%,100% { transform: scale(1); } 15% { transform: scale(1.15); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
+
+  /* ---------- reveal ---------- */
+  #reveal {
+    position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 18px); z-index: 6;
+    padding: 0 26px; text-align: center; opacity: 0; transform: translateY(-12px); pointer-events: none;
+    transition: opacity 1.2s ease, transform 1.2s ease;
+  }
+  #reveal.show { opacity: 1; transform: none; }
+  #reveal .btn { pointer-events: none; }
+  #reveal.show .btn { pointer-events: auto; }
+  #reveal h1 { margin: 0 0 10px; font-size: 42px; line-height: 1.05; color: #ffe2b8; text-shadow: 0 0 28px rgba(255,180,90,.45), 0 2px 8px rgba(0,0,0,.6); }
+  #reveal p { margin: 0 auto 16px; max-width: 330px; font-size: 15.5px; line-height: 1.5; color: rgba(255,255,255,.88); text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #reveal .btn { width: auto; padding: 12px 24px; }
+
+  #fab { position: absolute; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 6; display: flex; flex-direction: column; gap: 10px; transition: opacity .5s; }
+  #fab.hidden { opacity: 0; pointer-events: none; }
+  #fab button {
+    width: 48px; height: 48px; border-radius: 24px; border: 1px solid rgba(255,255,255,.15); font-size: 21px; cursor: pointer;
+    background: rgba(30,20,14,.6); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: #fff; touch-action: manipulation;
+    box-shadow: 0 6px 18px rgba(0,0,0,.4);
+  }
+
+  #hearts { position: absolute; inset: 0; pointer-events: none; z-index: 7; overflow: hidden; }
+  #hearts span { position: absolute; bottom: -40px; animation: floatUp linear forwards; will-change: transform, opacity; }
+  @keyframes floatUp {
+    0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+    10% { opacity: 1; }
+    100% { transform: translate(var(--dx), -110vh) rotate(var(--rot)); opacity: 0; }
+  }
+
+  /* svg bits */
+  .glow { opacity: 0; transition: opacity .3s; }
+  .glow.on { animation: glowPulse 1.1s ease-in-out infinite; }
+  @keyframes glowPulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+  #labels { transition: opacity .4s; }
+  #labels.off { opacity: 0; }
+  .lbl { transition: transform .15s; transform-box: fill-box; transform-origin: center; }
+  .lbl.hit { transform: scale(1.25); }
+  #chordDots { transition: opacity .3s; }
+</style>
+</head>
+<body>
+<div id="app">
+  <svg id="stage" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
+
+  <div id="chords" class="hidden">
+    <button class="chord" data-chord="C">C</button>
+    <button class="chord" data-chord="Am">Am</button>
+    <button class="chord" data-chord="F">F</button>
+    <button class="chord" data-chord="G">G</button>
+  </div>
+
+  <div id="card" class="gone">
+    <div class="dots"></div>
+    <h2></h2>
+    <p class="text"></p>
+    <div class="extra"></div>
+    <div class="feedback"></div>
+    <div class="actions"></div>
+  </div>
+
+  <div id="reveal">
+    <h1 class="script"></h1>
+    <p></p>
+    <button class="btn" id="playOn">Play it 🎶</button>
+  </div>
+
+  <div id="fab" class="hidden">
+    <button id="fabMsg" aria-label="Message">💌</button>
+    <button id="fabZoom" aria-label="Zoom">🔍</button>
+  </div>
+
+  <div id="hearts"></div>
+
+  <div id="splash">
+    <div class="glow-heart">💛</div>
+    <h1 class="script"></h1>
+    <p></p>
+    <button class="btn" id="begin" disabled>Preparing…</button>
+    <div class="hint">Best with headphones · hold your phone upright</div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   ✏️  PERSONALISE HERE
+   ===================================================================== */
+const CONFIG = {
+  splashTitle: 'Hi, love',
+  splashText: 'I made you a little something for our 6 years.<br>Find a cosy spot, turn the sound up and switch off silent mode 🔔',
+  revealTitle: 'Happy 6 years&nbsp;💛',
+  revealText: 'That was a <b>ukulele</b> — and you’re getting a real one. 🎁<br>You’ve already played your first tune.<br>I can’t wait to hear you play for me.',
+  // tiny luthier label visible inside the sound hole
+  label: ['handmade with love', 'for you · 2026'],
+};
+
+/* =====================================================================
+   helpers
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function noise1D(seed) {
+  const r = mulberry32(seed); const v = Array.from({ length: 1024 }, () => r() * 2 - 1);
+  return x => { const i = Math.floor(x), f = x - i, a = v[i & 1023], b = v[(i + 1) & 1023], u = f * f * (3 - 2 * f); return a + (b - a) * u; };
+}
+
+/* =====================================================================
+   instrument geometry (SVG units ≈ mm/1)
+   ===================================================================== */
+const CX = 200, NUT_Y = 150, SCALE = 330, SADDLE_Y = NUT_Y + SCALE, TIE_Y = 489;
+const fretY = n => NUT_Y + SCALE * (1 - Math.pow(2, -n / 12));
+const NUT_X = [-13.5, -4.5, 4.5, 13.5].map(d => CX + d);
+const SAD_X = [-19.5, -6.5, 6.5, 19.5].map(d => CX + d);
+const stringX = (s, y) => NUT_X[s] + (SAD_X[s] - NUT_X[s]) * (y - NUT_Y) / (SADDLE_Y - NUT_Y);
+const POSTS = [[181, 118], [178, 78], [222, 78], [219, 118]];
+const OPEN_MIDI = [67, 60, 64, 69];               // G4 C4 E4 A4 (re-entrant)
+const NAMES = ['G', 'C', 'E', 'A'];
+const CHORDS = { C: [0, 0, 0, 3], Am: [2, 0, 0, 0], F: [2, 0, 1, 0], G: [0, 2, 3, 2] };
+const STRING_W = [0.78, 1.0, 0.9, 0.74];
+const FB_END = fretY(18) + 3.5;
+const fbHalf = y => 18 + (y - 148) * (4 / 218);
+const HOLE = { x: CX, y: 408, r: 30 };
+
+const BODY_D = 'M200,330 C250,330 288,350 288,395 C288,425 276,440 276,458 C276,478 310,495 310,545 C310,605 260,640 200,640 ' +
+               'C140,640 90,605 90,545 C90,495 124,478 124,458 C124,440 112,425 112,395 C112,350 150,330 200,330 Z';
+const HEAD_D = 'M181,153 C179,120 172,80 170,58 C168,42 178,35 190,38 Q200,43 210,38 C222,35 232,42 230,58 C228,80 221,120 219,153 Z';
+const FB_D = (() => {
+  const t = 147, l0 = CX - fbHalf(t), r0 = CX + fbHalf(t), l1 = CX - fbHalf(FB_END), r1 = CX + fbHalf(FB_END);
+  return `M${l0},${t} L${r0},${t} L${r1},${FB_END - 2} Q${r1},${FB_END} ${r1 - 2},${FB_END} L${l1 + 2},${FB_END} Q${l1},${FB_END} ${l1},${FB_END - 2} Z`;
+})();
+const NECK_D = `M${CX - fbHalf(146) - 1.5},146 L${CX + fbHalf(146) + 1.5},146 L${CX + fbHalf(336) + 1.5},336 L${CX - fbHalf(336) - 1.5},336 Z`;
+const BRIDGE_D = 'M160,474 Q160,470 166,470 L234,470 Q240,470 240,474 L240,488 Q240,492 234,492 L166,492 Q160,492 160,488 Z';
+
+/* =====================================================================
+   procedural textures (baked once, used as SVG patterns)
+   ===================================================================== */
+function woodCanvas(w, h, o) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const rnd = mulberry32(o.seed), n1 = noise1D(o.seed + 1), n2 = noise1D(o.seed + 2), n3 = noise1D(o.seed + 3);
+  g.fillStyle = o.base; g.fillRect(0, 0, w, h);
+  const warpX = y => o.warp * w * n1(y / h * 2.2) + o.warp * 0.4 * w * n3(y / h * 7);
+  const line = (x0, lw, color, wob) => {
+    g.beginPath();
+    for (let y = -10; y <= h + 10; y += 10) {
+      const x = x0 + warpX(y) + wob * n2(y / 55 + x0 * 0.13);
+      y < 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+    }
+    g.lineWidth = lw; g.strokeStyle = color; g.stroke();
+  };
+  // broad soft bands
+  for (let i = 0; i < o.bands; i++) {
+    const dark = rnd() < 0.55;
+    line(rnd() * w * 1.2 - w * 0.1, (0.03 + rnd() * 0.12) * w,
+      `rgba(${dark ? o.dark : o.light},${(0.03 + rnd() * 0.07).toFixed(3)})`, 4);
+  }
+  // fine grain
+  for (let i = 0; i < o.lines; i++) {
+    const dark = rnd() < 0.78;
+    line(rnd() * w * 1.2 - w * 0.1, (0.6 + Math.pow(rnd(), 3) * 3.2) * o.px,
+      `rgba(${dark ? o.dark : o.light},${(0.05 + rnd() * 0.22).toFixed(3)})`, 3 * o.px);
+  }
+  // curly figure (chatoyance)
+  if (o.figure) {
+    for (let y = 0; y < h; y += 2) {
+      const v = Math.sin(y * o.figure + n1(y / 90) * 4) * 0.5 + n2(y / 37) * 0.5;
+      g.fillStyle = v > 0 ? `rgba(${o.light},${(v * 0.07).toFixed(3)})` : `rgba(${o.dark},${(-v * 0.07).toFixed(3)})`;
+      g.fillRect(0, y, w, 2);
+    }
+  }
+  // fine noise
+  const id = g.getImageData(0, 0, w, h), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (rnd() - 0.5) * o.noise; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(id, 0, 0);
+  return c;
+}
+
+// draw only the (blurred) shadow of a path — reliable on Safari (no ctx.filter needed)
+function shadowOnly(g, S, path, { blur, color, dx = 0, dy = 0, rule = 'nonzero' }) {
+  const OFF = 4000;
+  g.save();
+  g.shadowColor = color; g.shadowBlur = blur; g.shadowOffsetX = OFF + dx * S; g.shadowOffsetY = dy * S;
+  g.translate(-OFF / S, 0);
+  g.fillStyle = '#000'; g.fill(path, rule);
+  g.restore();
+}
+
+const TOP_BOX = { x: 86, y: 326, w: 228, h: 318 };
+function bakeTop() {
+  const S = 6, W = TOP_BOX.w * S, H = TOP_BOX.h * S;
+  const c = woodCanvas(W, H, { seed: 11, base: '#b5713a', dark: '86,40,14', light: '238,178,112', bands: 60, lines: 520, px: S * 0.5, warp: 0.035, figure: 0.045, noise: 10 });
+  const g = c.getContext('2d');
+  g.setTransform(S, 0, 0, S, -TOP_BOX.x * S, -TOP_BOX.y * S);
+  const body = new Path2D(BODY_D);
+  g.save(); g.clip(body);
+  // lighting: soft top-left key light, darker lower right
+  const lg = g.createLinearGradient(110, 340, 300, 640);
+  lg.addColorStop(0, 'rgba(255,232,200,.16)'); lg.addColorStop(.5, 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(20,6,0,.28)');
+  g.fillStyle = lg; g.fillRect(80, 320, 240, 330);
+  // varnish sheen
+  const sh = g.createRadialGradient(165, 520, 4, 165, 520, 95);
+  sh.addColorStop(0, 'rgba(255,240,220,.20)'); sh.addColorStop(1, 'rgba(255,240,220,0)');
+  g.fillStyle = sh; g.fillRect(80, 320, 240, 330);
+  const sh2 = g.createRadialGradient(245, 380, 2, 245, 380, 45);
+  sh2.addColorStop(0, 'rgba(255,240,220,.12)'); sh2.addColorStop(1, 'rgba(255,240,220,0)');
+  g.fillStyle = sh2; g.fillRect(80, 320, 240, 330);
+  // fretboard + bridge cast shadows
+  shadowOnly(g, S, new Path2D(FB_D), { blur: 3.5 * S, color: 'rgba(0,0,0,.6)', dx: 1.6, dy: 2.6 });
+  shadowOnly(g, S, new Path2D(BRIDGE_D), { blur: 2.5 * S, color: 'rgba(0,0,0,.55)', dx: 1.4, dy: 2.4 });
+  // inner edge darkening (vignette)
+  const ring = new Path2D(); ring.rect(0, 0, 400, 1000); ring.addPath(body);
+  shadowOnly(g, S, ring, { blur: 9 * S, color: 'rgba(40,14,2,.85)', rule: 'evenodd' });
+  g.restore();
+  return c.toDataURL('image/jpeg', 0.9);
+}
+function bakeBoard() {
+  const c = woodCanvas(480, 2800, { seed: 23, base: '#2a170e', dark: '10,4,2', light: '96,58,34', bands: 18, lines: 140, px: 4, warp: 0.03, figure: 0, noise: 8 });
+  return c.toDataURL('image/jpeg', 0.9);
+}
+function bakeNeck() {
+  const c = woodCanvas(400, 1300, { seed: 37, base: '#7c4221', dark: '40,16,6', light: '178,104,60', bands: 20, lines: 160, px: 4, warp: 0.04, figure: 0.06, noise: 8 });
+  return c.toDataURL('image/jpeg', 0.9);
+}
+const SHADOW_BOX = { x: 40, y: 10, w: 320, h: 690 };
+function bakeDropShadow() {
+  const S = 1.5, c = document.createElement('canvas');
+  c.width = SHADOW_BOX.w * S; c.height = SHADOW_BOX.h * S;
+  const g = c.getContext('2d');
+  g.setTransform(S, 0, 0, S, -SHADOW_BOX.x * S, -SHADOW_BOX.y * S);
+  const p = new Path2D(BODY_D); p.addPath(new Path2D(HEAD_D)); p.addPath(new Path2D(NECK_D));
+  shadowOnly(g, S, p, { blur: 16 * S, color: 'rgba(0,0,0,.8)', dx: 6, dy: 11 });
+  return c.toDataURL('image/png');
+}
+
+/* =====================================================================
+   build the SVG instrument
+   ===================================================================== */
+const svg = $('#stage');
+const defs = el('defs', {}, svg);
+const world = el('g', { id: 'world' }, svg);
+const imgPattern = (id, box) => {
+  const p = el('pattern', { id, patternUnits: 'userSpaceOnUse', x: box.x, y: box.y, width: box.w, height: box.h }, defs);
+  return el('image', { x: 0, y: 0, width: box.w, height: box.h, preserveAspectRatio: 'none' }, p);
+};
+const topImg = imgPattern('pTop', TOP_BOX);
+const boardImg = imgPattern('pBoard', { x: 170, y: 140, w: 60, h: 350 });
+const neckImg = imgPattern('pNeck', { x: 150, y: 30, w: 100, h: 325 });
+function grad(type, id, attrs, stops) {
+  const gr = el(type, Object.assign({ id }, attrs), defs);
+  stops.forEach(([o, c, a = 1]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, gr));
+  return gr;
+}
+grad('radialGradient', 'gHole', { cx: '50%', cy: '50%', r: '50%', fx: '44%', fy: '38%' },
+  [[0, '#1d120b'], [0.55, '#0b0604'], [0.92, '#050302'], [1, '#000']]);
+grad('linearGradient', 'gHoleEdge', { x1: 0, y1: 0, x2: 0, y2: 1 },
+  [[0, '#000', 0], [0.55, '#fff', 0], [1, '#ffe2bd', 0.55]]);
+grad('linearGradient', 'gMetal', { x1: 0, y1: 0, x2: 0, y2: 1 },
+  [[0, '#f4f6f8'], [0.45, '#b9bec4'], [1, '#6e737a']]);
+grad('radialGradient', 'gPearl', { cx: '40%', cy: '35%', r: '70%' },
+  [[0, '#ffffff'], [0.4, '#f3ead8'], [0.75, '#d8cfe6'], [1, '#a9b8c8']]);
+grad('linearGradient', 'gBone', { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, '#fffaf0'], [1, '#d9cdb4']]);
+grad('radialGradient', 'gInsideShade', { cx: '50%', cy: '50%', r: '50%' }, [[0.72, '#000', 0], [1, '#000', 0.9]]);
+const holeClip = el('clipPath', { id: 'clipHole' }, defs);
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: HOLE.r }, holeClip);
+const mask = el('mask', { id: 'mTop', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 400, height: 700 }, defs);
+el('path', { d: BODY_D, fill: '#fff' }, mask);
+el('path', { d: FB_D, fill: '#fff' }, mask);
+el('path', { d: HEAD_D, fill: '#fff' }, mask);
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: HOLE.r, fill: '#000' }, mask);
+
+// drop shadow (baked)
+const dropImg = el('image', { x: SHADOW_BOX.x, y: SHADOW_BOX.y, width: SHADOW_BOX.w, height: SHADOW_BOX.h, preserveAspectRatio: 'none' }, world);
+
+// headstock & neck
+el('path', { d: NECK_D, fill: 'url(#pNeck)' }, world);
+el('path', { d: NECK_D, fill: 'rgba(0,0,0,.25)' }, world);
+el('path', { d: HEAD_D, fill: 'url(#pNeck)' }, world);
+el('path', { d: HEAD_D, fill: 'none', stroke: 'rgba(255,235,210,.35)', 'stroke-width': 0.8 }, world);
+// heart inlay
+el('path', { d: 'M200,70 C191,63 189,56 194.5,53 C197.5,51.5 200,54 200,56.5 C200,54 202.5,51.5 205.5,53 C211,56 209,63 200,70 Z', fill: 'url(#gPearl)', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 0.4 }, world);
+// tuners
+POSTS.forEach(([x, y], i) => {
+  const left = i < 2, bx = left ? 151 : 249, sx0 = left ? 156 : x, sx1 = left ? x : 244;
+  el('rect', { x: sx0, y: y - 1.6, width: sx1 - sx0, height: 3.2, fill: 'url(#gMetal)' }, world);
+  el('ellipse', { cx: bx, cy: y, rx: 6.5, ry: 8.5, fill: 'url(#gPearl)', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 0.5 }, world);
+  el('circle', { cx: x, cy: y, r: 4.6, fill: 'url(#gMetal)', stroke: 'rgba(0,0,0,.4)', 'stroke-width': 0.4 }, world);
+  el('circle', { cx: x, cy: y, r: 2.6, fill: '#ece3cf', stroke: 'rgba(0,0,0,.25)', 'stroke-width': 0.4 }, world);
+});
+
+// body
+el('path', { d: BODY_D, fill: 'url(#pTop)' }, world);
+el('path', { d: BODY_D, fill: 'none', stroke: '#2a1208', 'stroke-width': 3.4 }, world);
+el('path', { d: BODY_D, fill: 'none', stroke: '#efe2c4', 'stroke-width': 1.5 }, world);
+
+// rosette
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: 39.2, fill: 'none', stroke: '#2a1408', 'stroke-width': 1.1 }, world);
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: 36.6, fill: 'none', stroke: '#ecdcb8', 'stroke-width': 3.2 }, world);
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: 36.6, fill: 'none', stroke: '#3b1d0c', 'stroke-width': 3.2, 'stroke-dasharray': '1.1 1.1', opacity: 0.75 }, world);
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: 34.0, fill: 'none', stroke: '#2a1408', 'stroke-width': 1.1 }, world);
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: 32.4, fill: 'none', stroke: '#e6d3ad', 'stroke-width': 0.6, opacity: 0.8 }, world);
+
+// sound hole
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: HOLE.r, fill: 'url(#gHole)' }, world);
+const inside = el('g', { 'clip-path': 'url(#clipHole)' }, world);
+el('rect', { x: 160, y: 384, width: 80, height: 7, fill: '#2a1a10', opacity: 0.55 }, inside);  // brace glimpsed inside
+const lab = el('g', { transform: 'rotate(-5 204 420)', opacity: 0.42 }, inside);
+el('rect', { x: 186, y: 413, width: 36, height: 13, rx: 0.6, fill: '#d9c9a2' }, lab);
+el('rect', { x: 187.2, y: 414.2, width: 33.6, height: 10.6, fill: 'none', stroke: '#5a432a', 'stroke-width': 0.25 }, lab);
+CONFIG.label.forEach((t, i) => {
+  const tx = el('text', { x: 204, y: 418.6 + i * 4.2, 'text-anchor': 'middle', 'font-size': 2.9, fill: '#3a2814', 'font-family': 'Georgia, serif', 'font-style': 'italic' }, lab);
+  tx.textContent = t;
+});
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: HOLE.r, fill: 'url(#gInsideShade)' }, world);
+el('circle', { cx: HOLE.x, cy: HOLE.y, r: HOLE.r - 0.4, fill: 'none', stroke: 'url(#gHoleEdge)', 'stroke-width': 0.9 }, world);
+
+// fretboard
+el('path', { d: FB_D, fill: 'url(#pBoard)' }, world);
+el('path', { d: FB_D, fill: 'none', stroke: 'rgba(255,230,200,.12)', 'stroke-width': 0.5 }, world);
+[5, 7, 10, 12, 15].forEach(n => {
+  const y = (fretY(n - 1) + fretY(n)) / 2;
+  el('circle', { cx: CX, cy: y, r: n === 12 ? 2.7 : 2.3, fill: 'url(#gPearl)' }, world);
+});
+for (let n = 1; n <= 18; n++) {
+  const y = fretY(n), h = fbHalf(y);
+  el('line', { x1: CX - h, y1: y + 0.5, x2: CX + h, y2: y + 0.5, stroke: 'rgba(0,0,0,.55)', 'stroke-width': 0.9 }, world);
+  el('line', { x1: CX - h, y1: y, x2: CX + h, y2: y, stroke: '#cfd4d9', 'stroke-width': 1.1 }, world);
+  el('line', { x1: CX - h, y1: y - 0.25, x2: CX + h, y2: y - 0.25, stroke: '#fff', 'stroke-width': 0.35, opacity: 0.8 }, world);
+}
+el('rect', { x: CX - fbHalf(147) - 0.5, y: 146, width: 2 * fbHalf(147) + 1, height: 4, rx: 0.5, fill: 'url(#gBone)' }, world);
+
+// bridge
+el('path', { d: BRIDGE_D, fill: 'url(#pBoard)' }, world);
+el('path', { d: BRIDGE_D, fill: 'none', stroke: 'rgba(255,230,200,.18)', 'stroke-width': 0.6 }, world);
+el('rect', { x: 171, y: 477.6, width: 58, height: 3.4, rx: 1, fill: 'url(#gBone)' }, world);
+el('line', { x1: 171, y1: 481.4, x2: 229, y2: 481.4, stroke: 'rgba(0,0,0,.45)', 'stroke-width': 0.6 }, world);
+SAD_X.forEach(x => el('ellipse', { cx: x, cy: TIE_Y, rx: 2.3, ry: 1.6, fill: '#e8dfcc', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 0.35 }, world));
+
+// chord finger dots (visible when zoomed out)
+const chordDots = el('g', { id: 'chordDots' }, world);
+
+// strings: shadow / glow / ghost / base / highlight
+const shadowG = el('g', { mask: 'url(#mTop)' }, world);
+const glowG = el('g', {}, world);
+const stringG = el('g', {}, world);
+const strs = [0, 1, 2, 3].map(s => {
+  const w = STRING_W[s];
+  const glow = el('g', { class: 'glow' }, glowG);
+  const g1 = el('path', { fill: 'none', stroke: '#ffb547', 'stroke-width': 9, 'stroke-linecap': 'round', opacity: 0.18 }, glow);
+  const g2 = el('path', { fill: 'none', stroke: '#ffd38a', 'stroke-width': 4.2, 'stroke-linecap': 'round', opacity: 0.45 }, glow);
+  const shadow = el('path', { fill: 'none', stroke: '#000', 'stroke-width': w * 1.6, opacity: 0.32, transform: 'translate(2.4 1.8)', 'stroke-linejoin': 'round' }, shadowG);
+  const ghost = el('path', { fill: '#f4ecdb', stroke: 'none', opacity: 0 }, stringG);   // motion-blur envelope
+  const base = el('path', { fill: 'none', stroke: '#efe6d1', 'stroke-width': w, 'stroke-linejoin': 'round' }, stringG);
+  const hi = el('path', { fill: 'none', stroke: '#fff', 'stroke-width': w * 0.32, opacity: 0.85, transform: `translate(${-w * 0.2} 0)`, 'stroke-linejoin': 'round' }, stringG);
+  return { s, amp: 0, phase: 0, start: NUT_Y, dirty: true, glow, g1, g2, shadow, ghost, base, hi };
+});
+
+// string name labels
+const labelsG = el('g', { id: 'labels' }, world);
+const LABEL_Y = 455;
+const labels = NAMES.map((n, s) => {
+  const x = stringX(s, LABEL_Y);
+  const g = el('g', { class: 'lbl' }, labelsG);
+  el('circle', { cx: x, cy: LABEL_Y, r: 4.7, fill: 'rgba(25,14,8,.72)', stroke: 'rgba(255,225,180,.75)', 'stroke-width': 0.45 }, g);
+  const t = el('text', { x, y: LABEL_Y + 1.9, 'text-anchor': 'middle', 'font-size': 5.2, 'font-weight': 700, fill: '#ffe7c2', 'font-family': '-apple-system, BlinkMacSystemFont, Helvetica, sans-serif' }, g);
+  t.textContent = n;
+  return g;
+});
+
+function envelopePath(s, amp) {
+  const y0 = strs[s].start, n = 24, fw = [], bw = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, y = y0 + (SADDLE_Y - y0) * u, x = stringX(s, y), a = amp * Math.sin(Math.PI * u) + STRING_W[s] * 0.5;
+    fw.push(`${(x + a).toFixed(2)},${y.toFixed(2)}`); bw.unshift(`${(x - a).toFixed(2)},${y.toFixed(2)}`);
+  }
+  return 'M' + fw.join(' L') + ' L' + bw.join(' L') + ' Z';
+}
+function stringPath(s, disp) {
+  const st = strs[s], y0 = st.start;
+  let d = `M${POSTS[s][0]},${POSTS[s][1]} L${NUT_X[s]},${NUT_Y}`;
+  if (y0 > NUT_Y + 0.1) d += ` L${stringX(s, y0).toFixed(2)},${y0.toFixed(2)}`;
+  const n = 30;
+  for (let i = 1; i <= n; i++) {
+    const u = i / n, y = y0 + (SADDLE_Y - y0) * u;
+    d += ` L${(stringX(s, y) + disp * Math.sin(Math.PI * u)).toFixed(2)},${y.toFixed(2)}`;
+  }
+  return d + ` L${SAD_X[s]},${TIE_Y}`;
+}
+strs.forEach(st => {
+  const d = `M${stringX(st.s, 325)},325 L${SAD_X[st.s]},${SADDLE_Y}`;
+  st.g1.setAttribute('d', d); st.g2.setAttribute('d', d);
+});
+
+/* =====================================================================
+   audio — Karplus-Strong plucked nylon string + body + room
+   ===================================================================== */
+const audio = {
+  ctx: null, bus: null, cache: new Map(), voices: [],
+  init() {
+    if (this.ctx) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}   // play even with silent switch on (iOS 17+)
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = this.ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
+    const master = ctx.createGain(); master.gain.value = 0.95;
+    comp.connect(master); master.connect(ctx.destination);
+    // body resonances
+    const b1 = ctx.createBiquadFilter(); b1.type = 'peaking'; b1.frequency.value = 240; b1.Q.value = 1.4; b1.gain.value = 4;
+    const b2 = ctx.createBiquadFilter(); b2.type = 'peaking'; b2.frequency.value = 520; b2.Q.value = 2; b2.gain.value = 2;
+    const b3 = ctx.createBiquadFilter(); b3.type = 'highshelf'; b3.frequency.value = 5000; b3.gain.value = -5;
+    b1.connect(b2); b2.connect(b3); b3.connect(comp);
+    // small room
+    const conv = ctx.createConvolver(); conv.buffer = this.impulse(1.7);
+    const wet = ctx.createGain(); wet.gain.value = 0.22;
+    const wlp = ctx.createBiquadFilter(); wlp.type = 'lowpass'; wlp.frequency.value = 4200;
+    b3.connect(conv); conv.connect(wlp); wlp.connect(wet); wet.connect(comp);
+    this.bus = b1;
+    // unlock (iOS): play a silent buffer inside the gesture
+    const sb = ctx.createBuffer(1, 1, ctx.sampleRate), src = ctx.createBufferSource(); src.buffer = sb; src.connect(ctx.destination); src.start(0);
+    if (ctx.state !== 'running') ctx.resume();
+    // pre-render every note we use
+    const notes = new Set();
+    Object.values(CHORDS).concat([[0, 0, 0, 0]]).forEach(ch => ch.forEach((f, s) => notes.add(OPEN_MIDI[s] + f)));
+    notes.forEach(m => { this.buffer(m, 0); this.buffer(m, 1); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx.state !== 'running') ctx.resume(); });
+  },
+  impulse(sec) {
+    const ctx = this.ctx, sr = ctx.sampleRate, len = Math.floor(sr * sec), b = ctx.createBuffer(2, len, sr);
+    const rnd = mulberry32(99);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, 3.4) * (i < sr * 0.012 ? i / (sr * 0.012) : 1);
+        d[i] = (rnd() * 2 - 1) * env * (i < sr * 0.004 ? 0 : 1);
+      }
+    }
+    return b;
+  },
+  buffer(midi, variant) {
+    const key = midi + ':' + variant;
+    if (this.cache.has(key)) return this.cache.get(key);
+    const sr = this.ctx.sampleRate, f = 440 * Math.pow(2, (midi - 69) / 12);
+    const N = Math.max(2, Math.floor(sr / f - 0.5));
+    const f0 = sr / (N + 0.5), rate = f / f0;
+    const T60 = 1.7 * Math.pow(261.63 / f, 0.45);
+    const loss = Math.pow(0.001, 1 / (f0 * T60));
+    const L = Math.floor(sr * Math.min(3.4, T60 * 1.25 + 0.25));
+    const rnd = mulberry32(midi * 7 + variant * 131 + 3);
+    // excitation: soft (finger on nylon) — lowpassed noise, comb for pluck position, DC removed
+    const ex = new Float32Array(N); let p = 0, p2 = 0;
+    for (let i = 0; i < N; i++) { p += 0.5 * ((rnd() * 2 - 1) - p); p2 += 0.6 * (p - p2); ex[i] = p2; }
+    const P = Math.max(1, Math.round(N * 0.21)), ex2 = new Float32Array(N);
+    for (let i = 0; i < N; i++) ex2[i] = ex[i] - 0.85 * (i >= P ? ex[i - P] : 0);
+    let mean = 0; for (let i = 0; i < N; i++) mean += ex2[i]; mean /= N;
+    for (let i = 0; i < N; i++) ex2[i] -= mean;
+    const y = new Float32Array(L);
+    for (let n = 0; n < L; n++) {
+      let fb = 0;
+      if (n > N) fb = loss * 0.5 * (y[n - N] + y[n - N - 1]); else if (n === N) fb = loss * 0.5 * y[0];
+      y[n] = (n < N ? ex2[n] : 0) + fb;
+    }
+    let peak = 0; for (let i = 0; i < L; i++) peak = Math.max(peak, Math.abs(y[i]));
+    const fade = Math.floor(sr * 0.2);
+    for (let i = 0; i < L; i++) { y[i] = y[i] / peak * 0.9; if (i > L - fade) y[i] *= (L - i) / fade; }
+    const buf = this.ctx.createBuffer(1, L, sr); buf.getChannelData(0).set(y);
+    const out = { buf, rate }; this.cache.set(key, out); return out;
+  },
+  play(midi, vel, s, delay = 0) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime + 0.004 + delay;
+    const { buf, rate } = this.buffer(midi, Math.random() < 0.5 ? 0 : 1);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600 + vel * 6000; lp.Q.value = 0.4;
+    const g = ctx.createGain(); g.gain.value = 0.16 + 0.5 * vel * vel;
+    src.connect(lp); lp.connect(g);
+    if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = (s - 1.5) * 0.14; g.connect(pn); pn.connect(this.bus); }
+    else g.connect(this.bus);
+    const old = this.voices[s];
+    if (old) {   // re-plucking a string damps what it was playing
+      try { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, 0.012); old.src.stop(t + 0.15); } catch (e) {}
+    }
+    this.voices[s] = { src, g };
+    src.start(t);
+  },
+};
+
+/* =====================================================================
+   playing: pluck / chord state / visuals
+   ===================================================================== */
+let chord = null;
+let lesson = null;  // current lesson step handler (or null in free play)
+
+function pluck(s, vel, { fret = null, delay = 0, first = true, silentEvent = false } = {}) {
+  const f = fret != null ? fret : (chord ? CHORDS[chord][s] : 0);
+  audio.play(OPEN_MIDI[s] + f, vel, s, delay);
+  const vis = () => {
+    const st = strs[s];
+    st.start = fretY(f); st.amp = 1.6 + 3.0 * vel; st.phase = 0; st.dirty = true;
+    const lb = labels[s]; lb.classList.add('hit'); setTimeout(() => lb.classList.remove('hit'), 140);
+  };
+  delay > 0 ? setTimeout(vis, delay * 1000) : vis();
+  if (!silentEvent && lesson && lesson.onPluck) lesson.onPluck({ s, first, chord });
+}
+
+function setChord(name) {
+  chord = name;
+  document.querySelectorAll('.chord').forEach(b => b.classList.toggle('active', b.dataset.chord === name));
+  while (chordDots.firstChild) chordDots.removeChild(chordDots.firstChild);
+  if (name) CHORDS[name].forEach((f, s) => {
+    if (!f) return;
+    const y = (fretY(f - 1) + fretY(f)) / 2 + 2.5;
+    el('circle', { cx: stringX(s, y), cy: y, r: 3.6, fill: '#ffb547', stroke: '#fff3dd', 'stroke-width': 0.7, opacity: 0.95 }, chordDots);
+  });
+  if (lesson && lesson.onChord) lesson.onChord(name);
+}
+document.querySelectorAll('.chord').forEach(b => {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); audio.init(); setChord(chord === b.dataset.chord ? null : b.dataset.chord); });
+});
+const showChords = on => $('#chords').classList.toggle('hidden', !on);
+const nextChord = name => document.querySelectorAll('.chord').forEach(b => b.classList.toggle('next', b.dataset.chord === name));
+const setLabels = on => $('#labels').classList.toggle('off', !on);
+const setGlow = s => strs.forEach(st => st.glow.classList.toggle('on', st.s === s));
+
+/* =====================================================================
+   camera (viewBox) + render loop
+   ===================================================================== */
+const app = $('#app');
+let cam = { k: 1, px: 200, py: 400, rot: 0 }, camMode = 'close', camAnim = null;
+function applyCam() {
+  const W = app.clientWidth, H = app.clientHeight, vw = W / cam.k, vh = H / cam.k;
+  svg.setAttribute('viewBox', `${(cam.px - vw / 2).toFixed(3)} ${(cam.py - vh / 2).toFixed(3)} ${vw.toFixed(3)} ${vh.toFixed(3)}`);
+  world.setAttribute('transform', `rotate(${cam.rot.toFixed(3)} 200 420)`);
+}
+function closeCam() {
+  const W = app.clientWidth, H = app.clientHeight;
+  let k = W / 94; if (H / k > 222) k = H / 222;
+  return { k, px: CX, py: 342 + H / k / 2, rot: 0 };
+}
+function fitCam(topFrac, bottomPad, rot) {
+  const W = app.clientWidth, H = app.clientHeight;
+  const a = rot * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+  const pts = [[88, 34], [312, 34], [88, 642], [312, 642]].map(([x, y]) => {
+    const dx = x - 200, dy = y - 420; return [200 + dx * cs - dy * sn, 420 + dx * sn + dy * cs];
+  });
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+  const r = { x: 14, y: H * topFrac, w: W - 28, h: H * (1 - topFrac) - bottomPad };
+  const k = Math.min(r.w / (bx1 - bx0), r.h / (by1 - by0));
+  const bcx = (bx0 + bx1) / 2, bcy = (by0 + by1) / 2, rcx = r.x + r.w / 2, rcy = r.y + r.h / 2;
+  return { k, px: bcx - (rcx - W / 2) / k, py: bcy - (rcy - H / 2) / k, rot };
+}
+const camFor = mode => mode === 'close' ? closeCam() : mode === 'reveal' ? fitCam(0.43, 14, -7) : fitCam(0.13, 18, -7);
+function animateCam(mode, dur) {
+  camMode = mode;
+  return new Promise(res => { camAnim = { from: Object.assign({}, cam), to: camFor(mode), t0: performance.now(), dur, res }; });
+}
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+window.addEventListener('resize', () => { if (!camAnim) { cam = camFor(camMode); applyCam(); } });
+
+let lastT = performance.now();
+function frame(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+  if (camAnim) {
+    const u = clamp((t - camAnim.t0) / camAnim.dur, 0, 1), e = ease(u), a = camAnim.from, b = camAnim.to;
+    cam = { k: Math.exp(Math.log(a.k) + (Math.log(b.k) - Math.log(a.k)) * e), px: a.px + (b.px - a.px) * e, py: a.py + (b.py - a.py) * e, rot: a.rot + (b.rot - a.rot) * e };
+    applyCam();
+    if (u >= 1) { const r = camAnim.res; camAnim = null; r(); }
+  }
+  for (const st of strs) {
+    if (st.amp > 0.03) {
+      st.phase += dt * 2 * Math.PI * 19;
+      st.amp *= Math.exp(-dt / 0.5);
+      const disp = st.amp * Math.cos(st.phase), d = stringPath(st.s, disp);
+      st.base.setAttribute('d', d); st.hi.setAttribute('d', d); st.shadow.setAttribute('d', d);
+      st.ghost.setAttribute('d', envelopePath(st.s, st.amp)); st.ghost.setAttribute('opacity', clamp(st.amp / 14, 0, 0.26).toFixed(3));
+      st.dirty = true;
+    } else if (st.dirty) {
+      st.amp = 0; const d = stringPath(st.s, 0);
+      st.base.setAttribute('d', d); st.hi.setAttribute('d', d); st.shadow.setAttribute('d', d);
+      st.ghost.setAttribute('opacity', 0); st.dirty = false;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* =====================================================================
+   touch: tap to pluck, swipe across to strum
+   ===================================================================== */
+const pointers = new Map();
+const svgPt = svg.createSVGPoint();
+function screenLines() {
+  const m = world.getScreenCTM();
+  const P = (x, y) => { svgPt.x = x; svgPt.y = y; const q = svgPt.matrixTransform(m); return { x: q.x, y: q.y }; };
+  return strs.map((_, s) => {
+    const a = P(NUT_X[s], NUT_Y), b = P(SAD_X[s], TIE_Y), dx = b.x - a.x, dy = b.y - a.y;
+    return { a, b, dx, dy, len2: dx * dx + dy * dy, len: Math.hypot(dx, dy) };
+  });
+}
+const side = (L, p) => L.dx * (p.y - L.a.y) - L.dy * (p.x - L.a.x);
+const along = (L, p) => ((p.x - L.a.x) * L.dx + (p.y - L.a.y) * L.dy) / L.len2;
+
+svg.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!audio.ctx) audio.init();
+  const lines = screenLines();
+  const p = { x: e.clientX, y: e.clientY, t: performance.now(), dir: 0, run: 0, strummed: false, firstDone: false, last: [0, 0, 0, 0] };
+  pointers.set(e.pointerId, p);
+  const spacing = Math.hypot(lines[2].b.x - lines[1].b.x, lines[2].b.y - lines[1].b.y) * (13 / 13);
+  const thr = clamp(spacing * 0.5, 10, 34);
+  let best = -1, bd = 1e9;
+  lines.forEach((L, s) => {
+    const u = along(L, p); if (u < -0.02 || u > 1.04) return;
+    const d = Math.abs(side(L, p)) / L.len; if (d < bd) { bd = d; best = s; }
+  });
+  if (best >= 0 && bd <= thr) {
+    p.last[best] = p.t; p.run = 1;
+    pluck(best, 0.72, { first: true }); p.firstDone = true;
+  }
+}, { passive: false });
+
+function onMove(e) {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  e.preventDefault();
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+  const lines = screenLines();
+  for (const ev of evs) {
+    const q = { x: ev.clientX, y: ev.clientY }, now = performance.now();
+    const dx = q.x - p.x, dt = Math.max(1, now - p.t), dist = Math.hypot(dx, q.y - p.y);
+    if (dist < 0.5) continue;
+    const dir = Math.abs(dx) > 1.5 ? Math.sign(dx) : p.dir;
+    if (dir !== p.dir) { if (p.dir !== 0) { p.run = 0; p.strummed = false; } p.dir = dir; }
+    const hits = [];
+    lines.forEach((L, s) => {
+      const s0 = side(L, p), s1 = side(L, q);
+      if ((s0 < 0) === (s1 < 0) || s0 === s1) return;
+      const t = s0 / (s0 - s1), c = { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+      const u = along(L, c); if (u < -0.02 || u > 1.04) return;
+      if (now - p.last[s] < 70) return;
+      hits.push({ s, t });
+    });
+    hits.sort((a, b) => a.t - b.t);
+    const speed = dist / dt, vel = clamp(0.38 + speed * 0.22, 0.38, 1);
+    const t0 = hits.length ? hits[0].t : 0;
+    hits.forEach(h => {
+      p.last[h.s] = now; p.run++;
+      pluck(h.s, vel, { delay: Math.min(0.05, (h.t - t0) * dt / 1000), first: !p.firstDone });
+      p.firstDone = true;
+      if (p.run >= 3 && !p.strummed) { p.strummed = true; if (lesson && lesson.onStrum) lesson.onStrum({ chord }); }
+    });
+    p.x = q.x; p.y = q.y; p.t = now;
+  }
+}
+svg.addEventListener('pointermove', onMove, { passive: false });
+const endP = e => pointers.delete(e.pointerId);
+svg.addEventListener('pointerup', endP); svg.addEventListener('pointercancel', endP); svg.addEventListener('pointerleave', endP);
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+/* =====================================================================
+   lesson card UI
+   ===================================================================== */
+const card = $('#card');
+const cardEl = { dots: card.querySelector('.dots'), h: card.querySelector('h2'), p: card.querySelector('.text'), extra: card.querySelector('.extra'), fb: card.querySelector('.feedback'), act: card.querySelector('.actions') };
+function feedback(html, good = false) { cardEl.fb.innerHTML = html || ''; cardEl.fb.classList.toggle('good', good); }
+function pips(n, total) { cardEl.extra.innerHTML = Array.from({ length: total }, (_, i) => `<span class="pip${i < n ? ' done' : ''}"></span>`).join(''); }
+function notesRow(letters, pos, hideFuture = false) {
+  cardEl.extra.innerHTML = letters.map((l, i) => `<span class="note${i < pos ? ' done' : ''}${i === pos ? ' cur' : ''}">${l}</span>`).join('');
+}
+function shakeCur() { const c = cardEl.extra.querySelector('.cur'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } }
+
+/* =====================================================================
+   the lessons
+   ===================================================================== */
+const STRING_SEQ = (seq, { guided, memory }) => ({ pos: 0, miss: 0, seq });
+
+const steps = [
+  { // 1 — first contact
+    title: 'Say hello 👋',
+    text: 'These are strings. Tap one to hear it — any one you like.',
+    enter(st) { st.n = 0; pips(0, 3); setLabels(false); },
+    onPluck(st) { st.n++; pips(st.n, 3); if (st.n >= 3) done('Lovely. Nylon strings — soft and warm. 🎶'); },
+  },
+  { // 2 — string names
+    title: 'Every string has a name',
+    text: 'From left to right they’re <b>G · C · E · A</b>. Pluck them one at a time, in that order — follow the glow.',
+    enter(st) { st.seq = [0, 1, 2, 3]; st.pos = 0; setLabels(true); notesRow(NAMES, 0); setGlow(0); },
+    onPluck(st, e) {
+      if (!e.first) return;
+      if (e.s === st.seq[st.pos]) {
+        st.pos++; notesRow(NAMES, st.pos); feedback('');
+        if (st.pos >= st.seq.length) { setGlow(null); done('Musicians remember it as <i>“My Dog Has Fleas”</i> 🐶', 2900); }
+        else setGlow(st.seq[st.pos]);
+      } else { shakeCur(); feedback(`That one was <b>${NAMES[e.s]}</b> — try the glowing string.`); }
+    },
+  },
+  { // 3 — strum
+    title: 'Now, a strum',
+    text: 'Brush one finger across <b>all four strings</b> in a single smooth swipe — up or down. Three times.',
+    enter(st) { st.n = 0; pips(0, 3); },
+    onStrum(st) { st.n++; pips(st.n, 3); feedback(''); if (st.n >= 3) done('That’s the sound of a strum. ✨'); },
+    onPluck(st, e) { clearTimeout(st.tm); st.tm = setTimeout(() => { if (st.n < 3 && !st.finished) feedback('Keep going — swipe across all four in one go.'); }, 900); },
+  },
+  { // 4 — first chord
+    title: 'Your first chord',
+    text: 'Tap <b>C</b> up top. It holds the strings down for you, like fingers on the neck. Then strum twice.',
+    enter(st) { st.n = 0; pips(0, 2); showChords(true); nextChord('C'); },
+    onStrum(st, e) {
+      if (e.chord === 'C') { st.n++; pips(st.n, 2); feedback(''); if (st.n >= 2) { nextChord(null); done('That’s C major — bright and happy. ☀️'); } }
+      else feedback(e.chord ? `That’s ${e.chord}. Tap <b>C</b> first.` : 'Tap <b>C</b> at the top first.');
+    },
+  },
+  { // 5 — progression
+    title: 'Four chords, a thousand songs',
+    text: 'Strum each chord once, in order: <b>C → Am → F → G</b>. Tap a chord, then strum.',
+    enter(st) { setChord(null); st.seq = ['C', 'Am', 'F', 'G']; st.pos = 0; notesRow(st.seq, 0); nextChord('C'); },
+    onChord(st, name) { if (name && name !== st.seq[st.pos]) feedback(`Next one is <b>${st.seq[st.pos]}</b>.`); else feedback(''); },
+    onStrum(st, e) {
+      if (e.chord === st.seq[st.pos]) {
+        st.pos++; notesRow(st.seq, st.pos);
+        if (st.pos >= st.seq.length) { nextChord(null); done('C · Am · F · G — the chords behind “Stand by Me” and countless love songs. 💞', 3400); }
+        else nextChord(st.seq[st.pos]);
+      } else shakeCur();
+    },
+  },
+  { // 6 — melody, guided
+    title: 'A little melody',
+    text: 'No chords now — just single notes. Pluck the glowing string each time.',
+    enter(st) { setChord(null); showChords(false); nextChord(null); setLabels(true); st.seq = TUNE; st.pos = 0; notesRow(TUNE_L, 0); setGlow(TUNE[0]); },
+    onPluck(st, e) {
+      if (!e.first) return;
+      if (e.s === st.seq[st.pos]) {
+        st.pos++; notesRow(TUNE_L, st.pos); feedback('');
+        if (st.pos >= st.seq.length) { setGlow(null); done('Recognise it? ⭐ “Twinkle, Twinkle, Little Star”', 2900); }
+        else setGlow(st.seq[st.pos]);
+      } else { shakeCur(); feedback(`That was <b>${NAMES[e.s]}</b> — follow the glow.`); }
+    },
+  },
+  { // 7 — melody from memory (the "test")
+    title: 'Now, by heart 💫',
+    text: 'The labels are gone. Play it again on your own — remember, left to right: <b>G · C · E · A</b>.',
+    enter(st) { setLabels(false); setGlow(null); st.seq = TUNE; st.pos = 0; st.miss = 0; notesRow(TUNE_L, 0); },
+    onPluck(st, e) {
+      if (!e.first) return;
+      if (e.s === st.seq[st.pos]) {
+        st.pos++; st.miss = 0; setGlow(null); notesRow(TUNE_L, st.pos); feedback('');
+        if (st.pos >= st.seq.length) done('Perfect — you played it from memory! 🎉', 2200);
+      } else {
+        st.miss++; shakeCur();
+        if (st.miss >= 2) { setGlow(st.seq[st.pos]); feedback('Here’s a little hint ✨'); }
+        else feedback(`Not quite — that was <b>${NAMES[e.s]}</b>. You’re looking for <b>${TUNE_L[st.pos]}</b>.`);
+      }
+    },
+  },
+  { // 8 — ready
+    title: 'You did it 🥹',
+    text: 'You plucked, strummed, played four chords and your first tune — by heart. I think you’ve earned your surprise.',
+    enter(st) {
+      cardEl.act.innerHTML = '<button class="btn" id="revealBtn">Show me ✨</button>';
+      $('#revealBtn').addEventListener('click', () => { lesson = null; reveal(); }, { once: true });
+    },
+  },
+];
+const TUNE = [1, 1, 0, 0, 3, 3, 0];               // C C G G A A G
+const TUNE_L = TUNE.map(s => NAMES[s]);
+
+let stepIdx = -1, stepState = {};
+function renderDots() { cardEl.dots.innerHTML = steps.map((_, i) => `<i class="${i < stepIdx ? 'on' : ''}${i === stepIdx ? ' cur' : ''}"></i>`).join(''); }
+async function goStep(i) {
+  card.classList.add('out');
+  await sleep(card.classList.contains('gone') ? 0 : 320);
+  stepIdx = i; stepState = {};
+  const step = steps[i];
+  cardEl.h.innerHTML = step.title; cardEl.p.innerHTML = step.text;
+  cardEl.extra.innerHTML = ''; cardEl.act.innerHTML = ''; feedback('');
+  renderDots();
+  lesson = {
+    onPluck: e => step.onPluck && !stepState.finished && step.onPluck(stepState, e),
+    onStrum: e => step.onStrum && !stepState.finished && step.onStrum(stepState, e),
+    onChord: n => step.onChord && !stepState.finished && step.onChord(stepState, n),
+  };
+  step.enter && step.enter(stepState);
+  card.classList.remove('gone', 'out');
+}
+function done(msg, wait = 1700) {
+  if (stepState.finished) return;
+  stepState.finished = true;
+  feedback(msg, true);
+  setTimeout(() => goStep(stepIdx + 1), wait);
+}
+
+/* =====================================================================
+   the reveal
+   ===================================================================== */
+function hearts(n = 36) {
+  const box = $('#hearts'), set = ['💛', '❤️', '🧡', '🤍', '💕'];
+  for (let i = 0; i < n; i++) {
+    const h = document.createElement('span');
+    h.textContent = set[i % set.length];
+    h.style.left = (Math.random() * 100) + '%';
+    h.style.fontSize = (16 + Math.random() * 22) + 'px';
+    h.style.animationDuration = (4.5 + Math.random() * 4) + 's';
+    h.style.animationDelay = (Math.random() * 3.5) + 's';
+    h.style.setProperty('--dx', ((Math.random() - 0.5) * 120) + 'px');
+    h.style.setProperty('--rot', ((Math.random() - 0.5) * 70) + 'deg');
+    box.appendChild(h);
+    setTimeout(() => h.remove(), 13000);
+  }
+}
+function arpeggio() {
+  // gentle C – Am – F – G arpeggios while the camera pulls back, ending on a C strum
+  const pat = [1, 0, 2, 3, 2, 0];
+  const seq = ['C', 'Am', 'F', 'G'];
+  let t = 0;
+  seq.forEach(ch => {
+    pat.forEach(s => { const f = CHORDS[ch][s]; setTimeout(() => pluck(s, 0.5, { fret: f, silentEvent: true }), t); t += 190; });
+  });
+  setTimeout(() => [0, 1, 2, 3].forEach((s, i) => pluck(s, 0.8, { fret: CHORDS.C[s], delay: i * 0.03, silentEvent: true })), t + 60);
+  return t + 60;
+}
+async function reveal() {
+  card.classList.add('gone'); showChords(false); setLabels(false); setGlow(null); setChord(null);
+  await sleep(600);
+  const t = arpeggio();
+  app.classList.add('lit');
+  await animateCam('reveal', Math.max(4200, t));
+  hearts();
+  const r = $('#reveal');
+  r.querySelector('h1').innerHTML = CONFIG.revealTitle;
+  r.querySelector('p').innerHTML = CONFIG.revealText;
+  r.classList.add('show');
+}
+$('#playOn').addEventListener('click', async () => {
+  $('#reveal').classList.remove('show');
+  showChords(true);
+  await animateCam('free', 1400);
+  $('#fab').classList.remove('hidden');
+});
+$('#fabMsg').addEventListener('click', async () => {
+  showChords(false); $('#fab').classList.add('hidden');
+  await animateCam('reveal', 1200);
+  $('#reveal').classList.add('show'); hearts(14);
+});
+$('#fabZoom').addEventListener('click', () => animateCam(camMode === 'close' ? 'free' : 'close', 1300));
+
+/* =====================================================================
+   boot
+   ===================================================================== */
+$('#splash h1').innerHTML = CONFIG.splashTitle;
+$('#splash p').innerHTML = CONFIG.splashText;
+cam = closeCam(); applyCam();
+requestAnimationFrame(frame);
+
+setTimeout(() => {
+  topImg.setAttribute('href', bakeTop());
+  boardImg.setAttribute('href', bakeBoard());
+  neckImg.setAttribute('href', bakeNeck());
+  dropImg.setAttribute('href', bakeDropShadow());
+  const b = $('#begin'); b.disabled = false; b.textContent = 'Begin';
+}, 60);
+
+$('#begin').addEventListener('click', () => {
+  audio.init();
+  $('#splash').classList.add('out');
+  setTimeout(() => $('#splash').remove(), 1000);
+  // ?step=N jumps to a lesson (1-based), ?reveal jumps straight to the surprise — handy for testing
+  const q = new URLSearchParams(location.search);
+  if (q.has('reveal')) { lesson = null; reveal(); return; }
+  const n = clamp(parseInt(q.get('step') || '1', 10) - 1, 0, steps.length - 1);
+  if (n >= 4) showChords(n === 4);
+  setTimeout(() => goStep(n), 700);
+});
+})();
+</script>
+</body>
+</html>
