@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-PT">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0806">
-<title>Pluck</title>
+<title>Cordas</title>
 <meta name="claude:search" content="An interactive music lesson on a realistic close-up of wooden strings and a sound hole. Tap to pluck and swipe to strum, learn the string names, a few chords and a short melody, then reach the final level. Warm, dark styling like a mobile music app.">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -176,11 +176,11 @@
   <div id="reveal">
     <h1 class="script"></h1>
     <p></p>
-    <button class="btn" id="playOn">Play it 🎶</button>
+    <button class="btn" id="playOn">Tocar 🎶</button>
   </div>
 
   <div id="fab" class="hidden">
-    <button id="fabMsg" aria-label="Message">💌</button>
+    <button id="fabMsg" aria-label="Mensagem">💌</button>
     <button id="fabZoom" aria-label="Zoom">🔍</button>
   </div>
 
@@ -189,8 +189,8 @@
   <div id="splash">
     <h1 class="script"></h1>
     <p></p>
-    <button class="btn" id="begin" disabled>Preparing…</button>
-    <div class="hint">Best with headphones · hold your phone upright</div>
+    <button class="btn" id="begin" disabled>A preparar…</button>
+    <div class="hint">Melhor com auscultadores · segura o telemóvel na vertical</div>
   </div>
 </div>
 
@@ -202,12 +202,12 @@
    ✏️  PERSONALISE HERE
    ===================================================================== */
 const CONFIG = {
-  splashTitle: 'Pluck',
-  splashText: 'A little music game.<br>Turn the sound up and switch off silent mode 🔔',
-  revealTitle: 'That was a ukulele.',
-  revealText: 'And you’re getting a real one. 🎁<br>You’ve already played your first tune.<br>I can’t wait to hear you play for me.',
+  splashTitle: 'Cordas',
+  splashText: 'Um pequeno jogo de música.<br>Aumenta o som e desliga o modo silencioso 🔔',
+  revealTitle: 'Era um ukulele.',
+  revealText: 'E vais receber um a sério. 🎁<br>Já tocaste a tua primeira música.<br>Mal posso esperar por te ouvir tocar para mim.',
   // tiny luthier label visible inside the sound hole
-  label: ['handmade with love', 'for you · 2026'],
+  label: ['feito à mão com amor', 'para ti · 2026'],
 };
 
 /* =====================================================================
@@ -800,87 +800,87 @@ const STRING_SEQ = (seq, { guided, memory }) => ({ pos: 0, miss: 0, seq });
 
 const steps = [
   { // 1 — first contact
-    title: 'Say hello 👋',
-    text: 'These are strings. Tap one to hear it — any one you like.',
+    title: 'Olá 👋',
+    text: 'Isto são cordas. Toca numa para a ouvires — qualquer uma.',
     enter(st) { st.n = 0; pips(0, 3); setLabels(false); },
-    onPluck(st) { st.n++; pips(st.n, 3); if (st.n >= 3) done('Lovely. Nylon strings — soft and warm. 🎶'); },
+    onPluck(st) { st.n++; pips(st.n, 3); if (st.n >= 3) done('Muito bem. Cordas de nylon — suaves e quentes. 🎶'); },
   },
   { // 2 — string names
-    title: 'Every string has a name',
-    text: 'From left to right they’re <b>G · C · E · A</b>. Pluck them one at a time, in that order — follow the glow.',
+    title: 'Cada corda tem um nome',
+    text: 'Da esquerda para a direita: <b>G · C · E · A</b> (Sol · Dó · Mi · Lá). Toca-as uma de cada vez, por esta ordem — segue o brilho.',
     enter(st) { st.seq = [0, 1, 2, 3]; st.pos = 0; setLabels(true); notesRow(NAMES, 0); setGlow(0); },
     onPluck(st, e) {
       if (!e.first) return;
       if (e.s === st.seq[st.pos]) {
         st.pos++; notesRow(NAMES, st.pos); feedback('');
-        if (st.pos >= st.seq.length) { setGlow(null); done('Musicians remember it as <i>“My Dog Has Fleas”</i> 🐶', 2900); }
+        if (st.pos >= st.seq.length) { setGlow(null); done('Os músicos ingleses decoram-nas com <i>“My Dog Has Fleas”</i> — “o meu cão tem pulgas” 🐶', 3600); }
         else setGlow(st.seq[st.pos]);
-      } else { shakeCur(); feedback(`That one was <b>${NAMES[e.s]}</b> — try the glowing string.`); }
+      } else { shakeCur(); feedback(`Essa foi a corda <b>${NAMES[e.s]}</b> — experimenta a que está a brilhar.`); }
     },
   },
   { // 3 — strum
-    title: 'Now, a strum',
-    text: 'Brush one finger across <b>all four strings</b> in a single smooth swipe — up or down. Three times.',
+    title: 'Agora, um rasgado',
+    text: 'Passa um dedo pelas <b>quatro cordas</b> num só movimento suave — para cima ou para baixo. Três vezes.',
     enter(st) { st.n = 0; pips(0, 3); },
-    onStrum(st) { st.n++; pips(st.n, 3); feedback(''); if (st.n >= 3) done('That’s the sound of a strum. ✨'); },
-    onPluck(st, e) { clearTimeout(st.tm); st.tm = setTimeout(() => { if (st.n < 3 && !st.finished) feedback('Keep going — swipe across all four in one go.'); }, 900); },
+    onStrum(st) { st.n++; pips(st.n, 3); feedback(''); if (st.n >= 3) done('É este o som de um rasgado. ✨'); },
+    onPluck(st, e) { clearTimeout(st.tm); st.tm = setTimeout(() => { if (st.n < 3 && !st.finished) feedback('Continua — passa pelas quatro de uma só vez.'); }, 900); },
   },
   { // 4 — first chord
-    title: 'Your first chord',
-    text: 'Tap <b>C</b> up top. It holds the strings down for you, like fingers on the neck. Then strum twice.',
+    title: 'O teu primeiro acorde',
+    text: 'Toca no <b>C</b>, lá em cima. Ele prende as cordas por ti, como dedos no braço. Depois faz dois rasgados.',
     enter(st) { st.n = 0; pips(0, 2); showChords(true); nextChord('C'); },
     onStrum(st, e) {
-      if (e.chord === 'C') { st.n++; pips(st.n, 2); feedback(''); if (st.n >= 2) { nextChord(null); done('That’s C major — bright and happy. ☀️'); } }
-      else feedback(e.chord ? `That’s ${e.chord}. Tap <b>C</b> first.` : 'Tap <b>C</b> at the top first.');
+      if (e.chord === 'C') { st.n++; pips(st.n, 2); feedback(''); if (st.n >= 2) { nextChord(null); done('Isto é Dó maior — alegre e luminoso. ☀️'); } }
+      else feedback(e.chord ? `Esse é o ${e.chord}. Toca primeiro no <b>C</b>.` : 'Toca primeiro no <b>C</b>, lá em cima.');
     },
   },
   { // 5 — progression
-    title: 'Four chords, a thousand songs',
-    text: 'Strum each chord once, in order: <b>C → Am → F → G</b>. Tap a chord, then strum.',
+    title: 'Quatro acordes, mil canções',
+    text: 'Faz um rasgado em cada acorde, por esta ordem: <b>C → Am → F → G</b>. Escolhe o acorde e depois toca.',
     enter(st) { setChord(null); st.seq = ['C', 'Am', 'F', 'G']; st.pos = 0; notesRow(st.seq, 0); nextChord('C'); },
-    onChord(st, name) { if (name && name !== st.seq[st.pos]) feedback(`Next one is <b>${st.seq[st.pos]}</b>.`); else feedback(''); },
+    onChord(st, name) { if (name && name !== st.seq[st.pos]) feedback(`O próximo é o <b>${st.seq[st.pos]}</b>.`); else feedback(''); },
     onStrum(st, e) {
       if (e.chord === st.seq[st.pos]) {
         st.pos++; notesRow(st.seq, st.pos);
-        if (st.pos >= st.seq.length) { nextChord(null); done('C · Am · F · G — the chords behind “Stand by Me” and countless love songs. 💞', 3400); }
+        if (st.pos >= st.seq.length) { nextChord(null); done('C · Am · F · G — os acordes por trás de “Stand by Me” e de inúmeras canções de amor. 💞', 3400); }
         else nextChord(st.seq[st.pos]);
       } else shakeCur();
     },
   },
   { // 6 — melody, guided
-    title: 'A little melody',
-    text: 'No chords now — just single notes. Pluck the glowing string each time.',
+    title: 'Uma pequena melodia',
+    text: 'Agora sem acordes — só notas soltas. Toca sempre na corda que está a brilhar.',
     enter(st) { setChord(null); showChords(false); nextChord(null); setLabels(true); st.seq = TUNE; st.pos = 0; notesRow(TUNE_L, 0); setGlow(TUNE[0]); },
     onPluck(st, e) {
       if (!e.first) return;
       if (e.s === st.seq[st.pos]) {
         st.pos++; notesRow(TUNE_L, st.pos); feedback('');
-        if (st.pos >= st.seq.length) { setGlow(null); done('Recognise it? ⭐ “Twinkle, Twinkle, Little Star”', 2900); }
+        if (st.pos >= st.seq.length) { setGlow(null); done('Reconheces? ⭐ “Brilha, brilha, estrelinha”', 2900); }
         else setGlow(st.seq[st.pos]);
-      } else { shakeCur(); feedback(`That was <b>${NAMES[e.s]}</b> — follow the glow.`); }
+      } else { shakeCur(); feedback(`Essa foi a corda <b>${NAMES[e.s]}</b> — segue o brilho.`); }
     },
   },
   { // 7 — melody from memory (the "test")
-    title: 'Now, by heart 💫',
-    text: 'The labels are gone. Play it again on your own — remember, left to right: <b>G · C · E · A</b>.',
+    title: 'Agora, de cor 💫',
+    text: 'Os nomes desapareceram. Toca-a outra vez sozinha — lembra-te, da esquerda para a direita: <b>G · C · E · A</b>.',
     enter(st) { setLabels(false); setGlow(null); st.seq = TUNE; st.pos = 0; st.miss = 0; notesRow(TUNE_L, 0); },
     onPluck(st, e) {
       if (!e.first) return;
       if (e.s === st.seq[st.pos]) {
         st.pos++; st.miss = 0; setGlow(null); notesRow(TUNE_L, st.pos); feedback('');
-        if (st.pos >= st.seq.length) done('Perfect — you played it from memory! 🎉', 2200);
+        if (st.pos >= st.seq.length) done('Perfeito — tocaste-a de cor! 🎉', 2200);
       } else {
         st.miss++; shakeCur();
-        if (st.miss >= 2) { setGlow(st.seq[st.pos]); feedback('Here’s a little hint ✨'); }
-        else feedback(`Not quite — that was <b>${NAMES[e.s]}</b>. You’re looking for <b>${TUNE_L[st.pos]}</b>.`);
+        if (st.miss >= 2) { setGlow(st.seq[st.pos]); feedback('Aqui vai uma ajudinha ✨'); }
+        else feedback(`Quase — essa foi a corda <b>${NAMES[e.s]}</b>. Procuras o <b>${TUNE_L[st.pos]}</b>.`);
       }
     },
   },
   { // 8 — ready
-    title: 'You did it 🥹',
-    text: 'You plucked, strummed, played four chords and your first tune — by heart. I think you’ve earned your surprise.',
+    title: 'Conseguiste 🥹',
+    text: 'Dedilhaste, fizeste rasgados, tocaste quatro acordes e a tua primeira melodia — de cor. Acho que mereces a tua surpresa.',
     enter(st) {
-      cardEl.act.innerHTML = '<button class="btn" id="revealBtn">Show me ✨</button>';
+      cardEl.act.innerHTML = '<button class="btn" id="revealBtn">Mostra-me ✨</button>';
       $('#revealBtn').addEventListener('click', () => { lesson = null; reveal(); }, { once: true });
     },
   },
@@ -980,7 +980,7 @@ setTimeout(() => {
   boardImg.setAttribute('href', bakeBoard());
   neckImg.setAttribute('href', bakeNeck());
   dropImg.setAttribute('href', bakeDropShadow());
-  const b = $('#begin'); b.disabled = false; b.textContent = 'Begin';
+  const b = $('#begin'); b.disabled = false; b.textContent = 'Começar';
 }, 60);
 
 $('#begin').addEventListener('click', () => {

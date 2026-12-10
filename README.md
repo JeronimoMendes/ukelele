@@ -1,4 +1,4 @@
-# Pluck
+# Cordas
 
 A single-file web app for a virtual anniversary date. It starts as a close-up of strings over a sound hole and teaches you to play:
 
